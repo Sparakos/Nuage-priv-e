@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NuagePrivé" />
+  <title>NuagePrivé — Cloud Personnel Sécurisé</title>
+  <link id="pwaManifest" rel="manifest" href="" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    .dropzone-active {
+      outline: 3px dashed #4f46e5;
+      outline-offset: -8px;
+      background-color: rgba(79, 70, 229, 0.06);
+    }
+    .dark .dropzone-active {
+      background-color: rgba(99, 102, 241, 0.14);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+    .file-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .file-card:hover {
+      transform: translateY(-2px);
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen overflow-x-hidden antialiased">
+
+  <!-- Hidden global file input -->
+  <input id="fileInput" type="file" multiple class="hidden" />
+
+  <!-- ==================== AUTH SCREEN ==================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-slate-50 to-violet-50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/50">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl shadow-indigo-950/5 overflow-hidden">
+      <!-- Auth Header -->
+      <div class="px-6 pt-7 pb-5 text-center border-b border-slate-100 dark:border-slate-800/80">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 mb-3">
+          <i data-lucide="cloud" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">NuagePrivé</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Votre cloud personnel sécurisé • Android &amp; PC</p>
+
+        <!-- Backend mode pill -->
+        <div class="mt-3 inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-medium">
+          <button id="authBackendLocalBtn" type="button" class="px-3 py-1.5 rounded-lg transition">
+            Local (Appareil)
+          </button>
+          <button id="authBackendCloudBtn" type="button" class="px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> Supabase (Cloud)
+          </button>
+        </div>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="px-6 pt-4">
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl text-xs font-semibold">
+          <button id="authTabLogin" type="button" class="py-2 rounded-lg transition">Se connecter</button>
+          <button id="authTabRegister" type="button" class="py-2 rounded-lg transition">Créer un compte</button>
+        </div>
+      </div>
+
+      <!-- Supabase Status Banner -->
+      <div id="authCloudNotice" class="hidden mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-800/60 text-xs flex items-center justify-between gap-2">
+        <span id="authCloudStatusText" class="text-indigo-800 dark:text-indigo-200 truncate">Supabase non configuré</span>
+        <button id="openSupabaseModalFromAuth" type="button" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline shrink-0">
+          Configurer
+        </button>
+      </div>
+
+      <!-- Auth Form -->
+      <form id="authForm" class="p-6 space-y-3.5">
+        <div>
+          <label id="authUserLabel" for="authUserInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Nom d'utilisateur
+          </label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="authUserInput" type="text" required autocomplete="username" placeholder="Ex : jean.rakoto"
+              class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition" />
+          </div>
+        </div>
+
+        <div>
+          <label for="authPassInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Mot de passe
+          </label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="authPassInput" type="password" required minlength="4" autocomplete="current-password" placeholder="••••••••"
+              class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition" />
+            <button id="togglePassVisBtn" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-2 top-1/2 -translate-y-1/2" aria-label="Afficher le mot de passe">
+              <i data-lucide="eye" id="togglePassIcon" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="authConfirmWrap" class="hidden">
+          <label for="authPassConfirmInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Confirmer le mot de passe
+          </label>
+          <div class="relative">
+            <i data-lucide="shield-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="authPassConfirmInput" type="password" autocomplete="new-password" placeholder="••••••••"
+              class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition" />
+          </div>
+        </div>
+
+        <p id="authError" class="hidden text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/50 rounded-xl px-3 py-2"></p>
+
+        <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm shadow-sm shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
+          <span id="authSubmitText">Se connecter</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col gap-2">
+          <button id="demoLoginBtn" type="button" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
+            Accès rapide (compte démo local)
+          </button>
+          <p class="text-[11px] text-center text-slate-400 leading-relaxed">
+            Sur Android : ouvrez cette page dans Chrome puis choisissez <strong>Ajouter à l'écran d'accueil</strong> pour l'installer comme une application.
+          </p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app" class="hidden min-h-screen relative">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+        <button id="brandBtn" class="flex items-center gap-2.5 text-left group">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="font-bold text-sm tracking-tight text-slate-900 dark:text-white leading-tight">NuagePrivé</div>
+            <div id="sidebarModeLabel" class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">Stockage local</div>
+          </div>
+        </button>
+        <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Fermer le menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Current User Badge -->
+      <div class="mx-3.5 mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="userAvatar" class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 uppercase">U</div>
+          <div class="min-w-0">
+            <div id="userDisplayName" class="text-xs font-semibold text-slate-900 dark:text-white truncate">Utilisateur</div>
+            <div id="userBackendTag" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate">Session locale</div>
+          </div>
+        </div>
+        <button id="logoutBtn" title="Se déconnecter" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition shrink-0">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Primary Upload CTA -->
+      <div class="p-3.5">
+        <button id="sidebarUploadBtn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-medium text-sm shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 transition">
+          <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+          <span>Importer des fichiers</span>
+        </button>
+        <button id="sidebarNewFolderBtn" class="w-full mt-2 py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm flex items-center justify-center gap-2 transition">
+          <i data-lucide="folder-plus" class="w-4 h-4"></i>
+          <span>Nouveau dossier</span>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto px-3 space-y-1">
+        <button data-nav="all" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+          <span class="flex items-center gap-2.5"><i data-lucide="hard-drive" class="w-4 h-4"></i> Tous les fichiers</span>
+          <span id="count-all" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </button>
+        <button data-nav="recent" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+          <span class="flex items-center gap-2.5"><i data-lucide="clock" class="w-4 h-4"></i> Récents</span>
+          <span id="count-recent" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </button>
+        <button data-nav="favorites" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+          <span class="flex items-center gap-2.5"><i data-lucide="star" class="w-4 h-4"></i> Favoris</span>
+          <span id="count-favorites" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </button>
+        <button data-nav="trash" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+          <span class="flex items-center gap-2.5"><i data-lucide="trash-2" class="w-4 h-4"></i> Corbeille</span>
+          <span id="count-trash" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </button>
+
+        <div class="pt-4 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          Catégories
+        </div>
+        <div id="categoryBreakdown" class="space-y-0.5"></div>
+      </nav>
+
+      <!-- Storage Meter -->
+      <div class="p-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/60">
+        <div class="flex items-center justify-between text-xs font-medium mb-1.5">
+          <span class="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+            <i data-lucide="database" class="w-3.5 h-3.5 text-indigo-500"></i>
+            Espace utilisé
+          </span>
+          <span id="storagePercent" class="text-slate-500 dark:text-slate-400">0 %</span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="storageBar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="storageText" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+          0 o sur 500 Mo
+        </div>
+        <button id="storageModeBadge" type="button" class="w-full mt-2.5 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5 hover:opacity-90 transition">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+          <span id="storageBadgeText" class="truncate">Base locale • Privée</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div id="dropZone" class="flex-1 flex flex-col min-w-0 relative">
+
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center gap-2 sm:gap-4">
+        <button id="openSidebarBtn" class="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Ouvrir le menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Search Input -->
+        <div class="relative flex-1 max-w-xl">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Rechercher un fichier (PDF, xlsx, pptx...)"
+            class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition placeholder:text-slate-400"
+          />
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button id="headerCloudBtn" title="Configuration base de données Supabase" class="p-2 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </button>
+          <button id="themeToggleBtn" title="Changer le thème" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+          </button>
+          <button id="settingsBtn" title="Paramètres & compte" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+
+        <!-- Title + Breadcrumb + Controls Row -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <nav id="breadcrumbs" class="flex items-center flex-wrap gap-1 text-sm font-semibold text-slate-900 dark:text-white"></nav>
+            <p id="viewSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="emptyTrashBtn" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Vider la corbeille
+            </button>
+
+            <!-- Sort Select -->
+            <div class="relative">
+              <select id="sortSelect" aria-label="Trier par" class="appearance-none pl-3 pr-8 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 cursor-pointer">
+                <option value="date_desc">Plus récents</option>
+                <option value="date_asc">Plus anciens</option>
+                <option value="name_asc">Nom (A → Z)</option>
+                <option value="name_desc">Nom (Z → A)</option>
+                <option value="size_desc">Taille (décroissante)</option>
+                <option value="type_asc">Type de fichier</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+
+            <!-- Grid / List Toggle -->
+            <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+              <button id="viewGridBtn" title="Vue grille" class="p-1.5 rounded-md transition">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              </button>
+              <button id="viewListBtn" title="Vue liste" class="p-1.5 rounded-md transition">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Type Filter Chips -->
+        <div id="filterChips" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- Quick Drop Banner -->
+        <div id="uploadBanner" class="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white/60 dark:bg-slate-900/40 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 cursor-pointer transition">
+          <div class="flex items-center gap-3.5 text-center sm:text-left">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <i data-lucide="file-up" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-medium text-slate-800 dark:text-slate-100">Glissez-déposez vos fichiers ici</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">PDF, Excel (.xlsx, .csv), PowerPoint (.pptx), Word, images, vidéos, ZIP et tout autre format</div>
+            </div>
+          </div>
+          <span class="px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shrink-0">
+            Parcourir…
+          </span>
+        </div>
+
+        <!-- Folders Section -->
+        <section id="foldersSection" class="space-y-2.5 hidden">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Dossiers</h2>
+          <div id="foldersContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+        </section>
+
+        <!-- Files Section -->
+        <section id="filesSection" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 id="filesSectionTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Fichiers</h2>
+            <span id="filesResultCount" class="text-xs text-slate-400"></span>
+          </div>
+          <div id="filesContainer"></div>
+        </section>
+
+      </main>
+
+      <!-- Drag Overlay -->
+      <div id="dragOverlay" class="fixed inset-0 z-50 bg-indigo-600/15 backdrop-blur-[2px] border-4 border-dashed border-indigo-500 m-3 rounded-3xl hidden items-center justify-center pointer-events-none">
+        <div class="bg-white dark:bg-slate-900 px-8 py-6 rounded-2xl shadow-2xl border border-indigo-200 dark:border-indigo-800 text-center">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
+            <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+          </div>
+          <div class="text-lg font-bold text-slate-900 dark:text-white">Relâchez pour enregistrer</div>
+          <div class="text-sm text-slate-500 dark:text-slate-400 mt-1">Vos fichiers seront liés à votre compte privé</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PREVIEW MODAL ==================== -->
+  <div id="previewModal" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="previewIconWrap" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <h3 id="previewTitle" class="font-semibold text-sm text-slate-900 dark:text-white truncate"></h3>
+            <p id="previewMeta" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="previewFavBtn" title="Ajouter aux favoris" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <i data-lucide="star" class="w-4 h-4"></i>
+          </button>
+          <button id="previewDownloadBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Télécharger
+          </button>
+          <button id="closePreviewBtn" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500" aria-label="Fermer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="previewBody" class="flex-1 overflow-auto p-4 sm:p-6 bg-slate-50 dark:bg-slate-950 flex items-center justify-center min-h-[260px]"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ACTION MODAL ==================== -->
+  <div id="actionModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="actionModalTitle" class="font-semibold text-base text-slate-900 dark:text-white"></h3>
+        <button id="closeActionModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="actionModalForm" class="p-5 space-y-4">
+        <div id="actionModalContent"></div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelActionModalBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Annuler
+          </button>
+          <button type="submit" id="confirmActionModalBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
+            Valider
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SUPABASE CONFIG & SQL MODAL ==================== -->
+  <div id="supabaseModal" class="fixed inset-0 z-[55] bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-semibold text-base text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="database" class="w-4 h-4 text-indigo-500"></i> Base de données Cloud (Supabase)
+        </h3>
+        <button id="closeSupabaseModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+        <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 p-4 space-y-1.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+          <div class="font-semibold text-indigo-900 dark:text-indigo-200">Comment activer votre vrai cloud accessible depuis Android &amp; PC :</div>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>Créez un projet gratuit sur <strong>supabase.com</strong>.</li>
+            <li>Ouvrez <strong>SQL Editor</strong> dans Supabase, collez et exécutez le script SQL ci-dessous (crée les tables, la sécurité par utilisateur et le bucket privé).</li>
+            <li>Copiez votre <strong>Project URL</strong> et votre <strong>anon public key</strong> (<em>Settings → API</em>) ci-dessous.</li>
+          </ol>
+        </div>
+
+        <form id="supabaseConfigForm" class="space-y-3">
+          <div>
+            <label for="sbUrlInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Project URL Supabase</label>
+            <input id="sbUrlInput" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="sbKeyInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Clé publique (anon key)</label>
+            <input id="sbKeyInput" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+              Enregistrer la configuration
+            </button>
+            <button id="clearSupabaseBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition">
+              Désactiver Supabase
+            </button>
+          </div>
+        </form>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-800 dark:text-slate-100">Script SQL à exécuter dans Supabase (PostgreSQL + RLS + Storage)</span>
+            <button id="copySqlBtn" type="button" class="px-3 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copier le SQL
+            </button>
+          </div>
+          <pre id="sqlSchemaBlock" class="p-3.5 rounded-xl bg-slate-950 text-emerald-300 text-[11px] leading-relaxed overflow-x-auto max-h-60 font-mono select-all"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-semibold text-base text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-indigo-500"></i> Paramètres &amp; Compte
+        </h3>
+        <button id="closeSettingsBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 text-sm">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div id="settingsAccountTitle" class="font-semibold text-slate-900 dark:text-white truncate">Compte connecté</div>
+            <div id="settingsAccountMeta" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Mode local</div>
+          </div>
+          <button id="settingsLogoutBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-950 transition shrink-0">
+            Déconnexion
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-medium text-slate-900 dark:text-white">Base de données en ligne (Supabase)</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Connectez votre propre base PostgreSQL + Storage Supabase pour synchroniser vos fichiers entre votre téléphone Android et votre ordinateur.
+          </p>
+          <button id="openSupabaseFromSettingsBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium inline-flex items-center gap-1.5 transition">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> Configurer Supabase &amp; Script SQL
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-medium text-slate-900 dark:text-white">Installation sur Android (PWA)</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Ouvrez cette application hébergée (en HTTPS) avec <strong>Chrome sur Android</strong>, appuyez sur le menu <strong>⋮</strong> en haut à droite, puis sur <strong>Ajouter à l'écran d'accueil</strong> pour l'utiliser comme une application native.
+          </p>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="font-medium text-slate-900 dark:text-white">Sauvegarde de l'inventaire</div>
+          <div class="flex flex-wrap gap-2">
+            <button id="exportMetaBtn" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exporter l'inventaire (.json)
+            </button>
+            <button id="resetDemoBtn" class="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Réinitialiser mes fichiers locaux
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ---------- Constants ----------
+      const DB_NAME = 'NuagePriveDB_v2';
+      const DB_VERSION = 1;
+      const STORAGE_BUCKET = 'nuage-prive';
+      const QUOTA_BYTES = 500 * 1024 * 1024; // 500 Mo indicative
+
+      const SQL_SCHEMA = `-- 1. Table des dossiers (isolée par utilisateur)
+create table if not exists public.folders (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  parent_id text,
+  color text default 'text-indigo-500',
+  created_at timestamptz default now()
+);
+
+-- 2. Table des métadonnées de fichiers
+create table if not exists public.files_meta (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  mime_type text,
+  size bigint default 0,
+  category text default 'other',
+  folder_id text,
+  storage_path text not null,
+  favorite boolean default false,
+  trashed boolean default false,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- 3. Sécurité RLS (chaque utilisateur accède uniquement à ses propres données)
+alter table public.folders enable row level security;
+alter table public.files_meta enable row level security;
+
+create policy "folders_own" on public.folders
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "files_meta_own" on public.files_meta
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 4. Bucket privé pour stocker PDF, Excel, PPT, images, vidéos, etc.
+insert into storage.buckets (id, name, public)
+values ('nuage-prive', 'nuage-prive', false)
+on conflict (id) do nothing;
+
+create policy "storage_own_select" on storage.objects
+  for select using (bucket_id = 'nuage-prive' and auth.uid()::text = (storage.foldername(name))[1]);
+
+create policy "storage_own_insert" on storage.objects
+  for insert with check (bucket_id = 'nuage-prive' and auth.uid()::text = (storage.foldername(name))[1]);
+
+create policy "storage_own_delete" on storage.objects
+  for delete using (bucket_id = 'nuage-prive' and auth.uid()::text = (storage.foldername(name))[1]);`;
+
+      const CATEGORIES = {
+        all: { label: 'Tous', icon: 'layers', color: 'text-slate-600 dark:text-slate-300', bg: 'bg-slate-100 dark:bg-slate-800' },
+        pdf: { label: 'PDF', icon: 'file-text', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/60', exts: ['pdf'] },
+        excel: { label: 'Excel', icon: 'file-spreadsheet', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/60', exts: ['xlsx', 'xls', 'xlsm', 'csv', 'ods', 'tsv'] },
+        ppt: { label: 'PowerPoint', icon: 'presentation', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-950/60', exts: ['pptx', 'ppt', 'odp', 'key'] },
+        word: { label: 'Word / Texte', icon: 'file-type', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/60', exts: ['docx', 'doc', 'odt', 'rtf', 'txt', 'md'] },
+        image: { label: 'Images', icon: 'image', color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-50 dark:bg-violet-950/60', exts: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif'] },
+        media: { label: 'Audio / Vidéo', icon: 'film', color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-950/60', exts: ['mp4', 'webm', 'mov', 'avi', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'flac'] },
+        archive: { label: 'Archives', icon: 'archive', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/60', exts: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2'] },
+        other: { label: 'Autres', icon: 'file', color: 'text-slate-600 dark:text-slate-300', bg: 'bg-slate-100 dark:bg-slate-800', exts: [] }
+      };
+
+      const FOLDER_COLORS = [
+        'text-indigo-500', 'text-emerald-500', 'text-amber-500',
+        'text-rose-500', 'text-sky-500', 'text-violet-500'
+      ];
+
+      // ---------- State ----------
+      const state = {
+        db: null,
+        usingMemoryFallback: false,
+        memUsers: [],
+        memFolders: [],
+        memFiles: [],
+        backend: 'local', // 'local' | 'supabase'
+        authTab: 'login', // 'login' | 'register'
+        sbClient: null,
+        user: null, // { id, username, isCloud }
+        folders: [],
+        files: [],
+        nav: 'all',
+        currentFolderId: null,
+        categoryFilter: 'all',
+        search: '',
+        sort: 'date_desc',
+        viewMode: 'grid',
+        previewObjectUrl: null,
+        previewFileId: null,
+        modalAction: null,
+        modalTargetId: null,
+      };
+
+      // ---------- PWA Inline Manifest ----------
+      function injectPwaManifest() {
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#4f46e5"/><path d="M138 118a22 22 0 0 0-3-43.8A34 34 0 0 0 68 82a19 19 0 0 0 2 37.9h68z" fill="#fff"/></svg>`;
+          const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+          const manifest = {
+            name: 'NuagePrivé',
+            short_name: 'NuagePrivé',
+            description: 'Cloud personnel pour PDF, Excel, PowerPoint et tous types de fichiers.',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0f172a',
+            theme_color: '#4f46e5',
+            icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+          };
+          const el = document.getElementById('pwaManifest');
+          if (el) el.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        } catch {}
+      }
+
+      // ---------- Safe localStorage helpers ----------
+      function getPref(key, fallback) {
+        try {
+          const val = window.localStorage.getItem('nuageprive_' + key);
+          return val === null ? fallback : val;
+        } catch { return fallback; }
+      }
+      function setPref(key, value) {
+        try {
+          if (value === null || value === undefined) window.localStorage.removeItem('nuageprive_' + key);
+          else window.localStorage.setItem('nuageprive_' + key, String(value));
+        } catch {}
+      }
+
+      // ---------- Utilities ----------
+      function uid() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getExtension(filename) {
+        const idx = filename.lastIndexOf('.');
+        return idx > 0 ? filename.slice(idx + 1).toLowerCase() : '';
+      }
+
+      function getCategory(filename, mimeType) {
+        const ext = getExtension(filename);
+        for (const [key, info] of Object.entries(CATEGORIES)) {
+          if (key === 'all' || key === 'other') continue;
+          if (info.exts && info.exts.includes(ext)) return key;
+        }
+        if (mimeType) {
+          if (mimeType === 'application/pdf') return 'pdf';
+          if (mimeType.startsWith('image/')) return 'image';
+          if (mimeType.startsWith('video/') || mimeType.startsWith('audio/')) return 'media';
+          if (mimeType.startsWith('text/')) return 'word';
+          if (mimeType.includes('spreadsheet') || mimeType.includes('excel')) return 'excel';
+          if (mimeType.includes('presentation') || mimeType.includes('powerpoint')) return 'ppt';
+          if (mimeType.includes('wordprocessing') || mimeType.includes('msword')) return 'word';
+          if (mimeType.includes('zip') || mimeType.includes('compressed') || mimeType.includes('tar')) return 'archive';
+        }
+        return 'other';
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0 o';
+        const units = ['o', 'Ko', 'Mo', 'Go', 'To'];
+        const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+        const value = bytes / Math.pow(1024, i);
+        return (value >= 10 || i === 0 ? value.toFixed(0) : value.toFixed(1)).replace('.', ',') + ' ' + units[i];
+      }
+
+      function formatDate(ts) {
+        try {
+          return new Intl.DateTimeFormat('fr-FR', {
+            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          }).format(new Date(ts));
+        } catch {
+          return new Date(ts).toLocaleDateString('fr-FR');
+        }
+      }
+
+      function getFolderName(folderId) {
+        if (!folderId) return 'Mon Cloud';
+        const f = state.folders.find(x => x.id === folderId);
+        return f ? f.name : 'Mon Cloud';
+      }
+
+      async function hashPassword(password, salt) {
+        const input = `${salt}:${password}`;
+        if (window.crypto && window.crypto.subtle) {
+          const buf = new TextEncoder().encode(input);
+          const digest = await window.crypto.subtle.digest('SHA-256', buf);
+          return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        let h = 5381;
+        for (let i = 0; i < input.length; i++) h = ((h << 5) + h) + input.charCodeAt(i);
+        return 'fb_' + (h >>> 0).toString(16);
+      }
+
+      function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        ta.remove();
+      }
+
+      function toast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+          info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+        };
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-200 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        const iconName = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'info';
+        el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        refreshIcons();
+        requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ---------- IndexedDB Layer ----------
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB non disponible'));
+          try {
+            const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('users')) {
+                db.createObjectStore('users', { keyPath: 'username' });
+              }
+              if (!db.objectStoreNames.contains('folders')) {
+                db.createObjectStore('folders', { keyPath: 'id' });
+              }
+              if (!db.objectStoreNames.contains('files')) {
+                db.createObjectStore('files', { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error || new Error('Erreur IndexedDB'));
+          } catch (err) { reject(err); }
+        });
+      }
+
+      function dbGetAll(store) {
+        if (state.usingMemoryFallback) {
+          if (store === 'users') return Promise.resolve([...state.memUsers]);
+          if (store === 'folders') return Promise.resolve([...state.memFolders]);
+          return Promise.resolve([...state.memFiles]);
+        }
+        return new Promise((resolve, reject) => {
+          try {
+            const tx = state.db.transaction(store, 'readonly');
+            const req = tx.objectStore(store).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          } catch (err) { reject(err); }
+        });
+      }
+
+      function dbGet(store, key) {
+        if (state.usingMemoryFallback) {
+          const arr = store === 'users' ? state.memUsers : (store === 'folders' ? state.memFolders : state.memFiles);
+          const pk = store === 'users' ? 'username' : 'id';
+          return Promise.resolve(arr.find(x => x[pk] === key) || null);
+        }
+        return new Promise((resolve, reject) => {
+          try {
+            const tx = state.db.transaction(store, 'readonly');
+            const req = tx.objectStore(store).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          } catch (err) { reject(err); }
+        });
+      }
+
+      function dbPut(store, val) {
+        if (state.usingMemoryFallback) {
+          const arr = store === 'users' ? state.memUsers : (store === 'folders' ? state.memFolders : state.memFiles);
+          const pk = store === 'users' ? 'username' : 'id';
+          const i = arr.findIndex(x => x[pk] === val[pk]);
+          if (i >= 0) arr[i] = val; else arr.push(val);
+          return Promise.resolve(val);
+        }
+        return new Promise((resolve, reject) => {
+          try {
+            const tx = state.db.transaction(store, 'readwrite');
+            const req = tx.objectStore(store).put(val);
+            req.onsuccess = () => resolve(val);
+            req.onerror = () => reject(req.error);
+          } catch (err) { reject(err); }
+        });
+      }
+
+      function dbDelete(store, key) {
+        if (state.usingMemoryFallback) {
+          if (store === 'users') state.memUsers = state.memUsers.filter(x => x.username !== key);
+          else if (store === 'folders') state.memFolders = state.memFolders.filter(x => x.id !== key);
+          else state.memFiles = state.memFiles.filter(x => x.id !== key);
+          return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+          try {
+            const tx = state.db.transaction(store, 'readwrite');
+            const req = tx.objectStore(store).delete(key);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+          } catch (err) { reject(err); }
+        });
+      }
+
+      // ---------- Supabase Initialization ----------
+      function getSupabaseConfig() {
+        return {
+          url: getPref('sb_url', '').trim(),
+          key: getPref('sb_key', '').trim()
+        };
+      }
+
+      function initSupabaseClient() {
+        const { url, key } = getSupabaseConfig();
+        if (!url || !key || !window.supabase || typeof window.supabase.createClient !== 'function') {
+          state.sbClient = null;
+          return false;
+        }
+        try {
+          state.sbClient = window.supabase.createClient(url, key);
+          return true;
+        } catch (err) {
+          console.warn('Supabase init failed:', err);
+          state.sbClient = null;
+          return false;
+        }
+      }
+
+      function updateAuthUI() {
+        const isCloud = state.backend === 'supabase';
+        const activeBtn = 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm';
+        const idleBtn = 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200';
+        document.getElementById('authBackendLocalBtn').className = `px-3 py-1.5 rounded-lg transition ${!isCloud ? activeBtn : idleBtn}`;
+        document.getElementById('authBackendCloudBtn').className = `px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${isCloud ? activeBtn : idleBtn}`;
+
+        const isReg = state.authTab === 'register';
+        document.getElementById('authTabLogin').className = `py-2 rounded-lg transition ${!isReg ? activeBtn : idleBtn}`;
+        document.getElementById('authTabRegister').className = `py-2 rounded-lg transition ${isReg ? activeBtn : idleBtn}`;
+        document.getElementById('authConfirmWrap').classList.toggle('hidden', !isReg);
+        document.getElementById('authSubmitText').textContent = isReg ? 'Créer mon compte' : 'Se connecter';
+        document.getElementById('authUserLabel').textContent = isCloud ? 'Adresse email' : 'Nom d’utilisateur';
+        document.getElementById('authUserInput').placeholder = isCloud ? 'vous@exemple.com' : 'Ex : jean.rakoto';
+        document.getElementById('authUserInput').type = isCloud ? 'email' : 'text';
+
+        const notice = document.getElementById('authCloudNotice');
+        notice.classList.toggle('hidden', !isCloud);
+        const { url, key } = getSupabaseConfig();
+        const statusText = document.getElementById('authCloudStatusText');
+        if (url && key) {
+          statusText.textContent = 'Connecté à : ' + url.replace(/^https?:\/\//, '');
+        } else {
+          statusText.textContent = 'Supabase non configuré — cliquez ici';
+        }
+        refreshIcons();
+      }
+
+      function showAuthError(msg) {
+        const el = document.getElementById('authError');
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+        } else {
+          el.textContent = msg;
+          el.classList.remove('hidden');
+        }
+      }
+
+      // ---------- Seed Local Workspace for a User ----------
+      async function seedUserLocalWorkspace(ownerId) {
+        const now = Date.now();
+        const fDocs = { id: uid(), ownerId, name: 'Documents PDF', parentId: null, color: 'text-rose-500', createdAt: now - 3600000 * 4 };
+        const fSheets = { id: uid(), ownerId, name: 'Feuilles Excel', parentId: null, color: 'text-emerald-500', createdAt: now - 3600000 * 3 };
+        const fSlides = { id: uid(), ownerId, name: 'Présentations', parentId: null, color: 'text-orange-500', createdAt: now - 3600000 * 2 };
+        const fMedia = { id: uid(), ownerId, name: 'Médias & Images', parentId: null, color: 'text-violet-500', createdAt: now - 3600000 };
+
+        const welcomeTxt = `Bienvenue dans NuagePrivé !
+
+Cet espace appartient exclusivement à votre compte.
+Vous pouvez y enregistrer :
+- Vos documents PDF
+- Vos tableaux Excel (.xlsx, .xls, .csv)
+- Vos présentations PowerPoint (.pptx, .ppt)
+- Vos fichiers Word, images, vidéos, audio et archives ZIP
+
+Pour synchroniser vos fichiers entre votre téléphone Android et votre ordinateur, cliquez sur l'icône base de données en haut à droite pour connecter Supabase.`;
+
+        const sampleCsv = `Catégorie;Fichier exemple;Statut
+Finance;Budget_2026.xlsx;À importer
+Projet;Presentation.pptx;À importer
+Administratif;Contrat.pdf;À importer
+Notes;Guide_Bienvenue.txt;Enregistré`;
+
+        const welcomeBlob = new Blob([welcomeTxt], { type: 'text/plain;charset=utf-8' });
+        const csvBlob = new Blob([sampleCsv], { type: 'text/csv;charset=utf-8' });
+
+        const file1 = {
+          id: uid(), ownerId, name: 'Guide_Bienvenue.txt', mimeType: 'text/plain;charset=utf-8',
+          size: welcomeBlob.size, category: 'word', folderId: null, favorite: true, trashed: false,
+          createdAt: now - 120000, updatedAt: now - 120000, blob: welcomeBlob
+        };
+        const file2 = {
+          id: uid(), ownerId, name: 'Modele_Suivi_Fichiers.csv', mimeType: 'text/csv;charset=utf-8',
+          size: csvBlob.size, category: 'excel', folderId: fSheets.id, favorite: false, trashed: false,
+          createdAt: now - 60000, updatedAt: now - 60000, blob: csvBlob
+        };
+
+        for (const fld of [fDocs, fSheets, fSlides, fMedia]) await dbPut('folders', fld);
+        for (const f of [file1, file2]) await dbPut('files', f);
+      }
+
+      // ---------- Data Loading ----------
+      async function loadWorkspaceData() {
+        if (!state.user) return;
+        if (state.user.isCloud && state.sbClient) {
+          try {
+            const [{ data: flds, error: e1 }, { data: fls, error: e2 }] = await Promise.all([
+              state.sbClient.from('folders').select('*').order('created_at', { ascending: true }),
+              state.sbClient.from('files_meta').select('*').order('created_at', { ascending: false })
+            ]);
+            if (e1) throw e1;
+            if (e2) throw e2;
+            state.folders = (flds || []).map(f => ({
+              id: f.id, name: f.name, parentId: f.parent_id || null,
+              color: f.color || 'text-indigo-500', createdAt: new Date(f.created_at).getTime()
+            }));
+            state.files = (fls || []).map(f => ({
+              id: f.id, name: f.name, mimeType: f.mime_type || 'application/octet-stream',
+              size: Number(f.size) || 0, category: f.category || getCategory(f.name, f.mime_type),
+              folderId: f.folder_id || null, storagePath: f.storage_path,
+              favorite: !!f.favorite, trashed: !!f.trashed,
+              createdAt: new Date(f.created_at).getTime(),
+              updatedAt: new Date(f.updated_at || f.created_at).getTime(),
+              blob: null
+            }));
+          } catch (err) {
+            console.warn(err);
+            toast('Erreur lecture Supabase : vérifiez que le script SQL a bien été exécuté.', 'error');
+            state.folders = [];
+            state.files = [];
+          }
+        } else {
+          const [allFlds, allFiles] = await Promise.all([dbGetAll('folders'), dbGetAll('files')]);
+          state.folders = allFlds.filter(f => f.ownerId === state.user.id);
+          state.files = allFiles.filter(f => f.ownerId === state.user.id);
+          if (state.folders.length === 0 && state.files.length === 0) {
+            await seedUserLocalWorkspace(state.user.id);
+            const [rf, rfi] = await Promise.all([dbGetAll('folders'), dbGetAll('files')]);
+            state.folders = rf.filter(f => f.ownerId === state.user.id);
+            state.files = rfi.filter(f => f.ownerId === state.user.id);
+          }
+        }
+      }
+
+      async function enterApp(userObj) {
+        state.user = userObj;
+        state.nav = 'all';
+        state.currentFolderId = null;
+        state.categoryFilter = 'all';
+        state.search = '';
+        document.getElementById('searchInput').value = '';
+
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('app').classList.remove('hidden');
+        document.getElementById('app').classList.add('flex');
+
+        document.getElementById('userDisplayName').textContent = userObj.username;
+        document.getElementById('userAvatar').textContent = (userObj.username || 'U').slice(0, 1).toUpperCase();
+        document.getElementById('userBackendTag').textContent = userObj.isCloud ? 'Cloud Supabase' : 'Base locale';
+        document.getElementById('sidebarModeLabel').textContent = userObj.isCloud ? 'Synchronisé' : 'Stockage local';
+        document.getElementById('storageBadgeText').textContent = userObj.isCloud
+          ? 'Supabase • Privé & en ligne'
+          : (state.usingMemoryFallback ? 'Session mémoire temporaire' : 'Base locale • Privée');
+        document.getElementById('settingsAccountTitle').textContent = userObj.username;
+        document.getElementById('settingsAccountMeta').textContent = userObj.isCloud
+          ? 'Compte synchronisé via Supabase (PostgreSQL + Storage)'
+          : 'Compte local stocké sur cet appareil (IndexedDB)';
+
+        await loadWorkspaceData();
+        render();
+      }
+
+      async function logout() {
+        if (state.user && state.user.isCloud && state.sbClient) {
+          try { await state.sbClient.auth.signOut(); } catch {}
+        }
+        state.user = null;
+        state.folders = [];
+        state.files = [];
+        setPref('session_user', null);
+        closeSettings();
+        closePreview();
+        document.getElementById('app').classList.add('hidden');
+        document.getElementById('app').classList.remove('flex');
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('authPassInput').value = '';
+        document.getElementById('authPassConfirmInput').value = '';
+        showAuthError('');
+        updateAuthUI();
+      }
+
+      // ---------- Auth Submit ----------
+      async function handleAuthSubmit(e) {
+        e.preventDefault();
+        showAuthError('');
+        const userRaw = document.getElementById('authUserInput').value.trim();
+        const pass = document.getElementById('authPassInput').value;
+        const confirm = document.getElementById('authPassConfirmInput').value;
+
+        if (!userRaw || pass.length < 4) {
+          showAuthError('Veuillez saisir un identifiant et un mot de passe (4 caractères minimum).');
+          return;
+        }
+        if (state.authTab === 'register' && pass !== confirm) {
+          showAuthError('Les deux mots de passe ne correspondent pas.');
+          return;
+        }
+
+        const btn = document.getElementById('authSubmitBtn');
+        btn.disabled = true;
+
+        try {
+          if (state.backend === 'supabase') {
+            if (!initSupabaseClient()) {
+              showAuthError('Configurez d’abord votre URL et clé publique Supabase.');
+              openSupabaseModal();
+              return;
+            }
+            if (state.authTab === 'register') {
+              const { data, error } = await state.sbClient.auth.signUp({ email: userRaw, password: pass });
+              if (error) throw error;
+              if (data.session) {
+                await enterApp({ id: data.user.id, username: data.user.email, isCloud: true });
+                toast('Compte cloud créé et connecté !', 'success');
+              } else {
+                toast('Compte créé ! Vérifiez votre email pour confirmer puis connectez-vous.', 'info');
+                state.authTab = 'login';
+                updateAuthUI();
+              }
+            } else {
+              const { data, error } = await state.sbClient.auth.signInWithPassword({ email: userRaw, password: pass });
+              if (error) throw error;
+              await enterApp({ id: data.user.id, username: data.user.email, isCloud: true });
+              toast('Connecté à votre cloud Supabase.', 'success');
+            }
+          } else {
+            const usernameKey = userRaw.toLowerCase();
+            if (state.authTab === 'register') {
+              const existing = await dbGet('users', usernameKey);
+              if (existing) {
+                showAuthError('Ce nom d’utilisateur existe déjà sur cet appareil.');
+                return;
+              }
+              const salt = uid();
+              const hash = await hashPassword(pass, salt);
+              const newUser = { username: usernameKey, displayName: userRaw, id: 'usr-' + uid(), salt, hash, createdAt: Date.now() };
+              await dbPut('users', newUser);
+              setPref('session_user', usernameKey);
+              await enterApp({ id: newUser.id, username: newUser.displayName, isCloud: false });
+              toast('Compte local créé !', 'success');
+            } else {
+              const existing = await dbGet('users', usernameKey);
+              if (!existing) {
+                showAuthError('Utilisateur introuvable. Créez un compte ou essayez la démo.');
+                return;
+              }
+              const hash = await hashPassword(pass, existing.salt);
+              if (hash !== existing.hash) {
+                showAuthError('Mot de passe incorrect.');
+                return;
+              }
+              setPref('session_user', usernameKey);
+              await enterApp({ id: existing.id, username: existing.displayName || existing.username, isCloud: false });
+              toast(`Bienvenue ${existing.displayName || existing.username} !`, 'success');
+            }
+          }
+        } catch (err) {
+          showAuthError(err && err.message ? err.message : 'Erreur de connexion.');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handleDemoLogin() {
+        const key = 'demo';
+        let demo = await dbGet('users', key);
+        if (!demo) {
+          const salt = uid();
+          demo = { username: key, displayName: 'Démo', id: 'usr-demo', salt, hash: await hashPassword('demo', salt), createdAt: Date.now() };
+          await dbPut('users', demo);
+        }
+        setPref('session_user', key);
+        await enterApp({ id: demo.id, username: demo.displayName, isCloud: false });
+        toast('Connecté au compte démo local.', 'info');
+      }
+
+      // ---------- File Blob Resolver (Local vs Supabase) ----------
+      async function ensureFileBlob(file) {
+        if (file.blob) return file.blob;
+        if (state.user && state.user.isCloud && state.sbClient && file.storagePath) {
+          const { data, error } = await state.sbClient.storage.from(STORAGE_BUCKET).download(file.storagePath);
+          if (error) throw error;
+          file.blob = data;
+          return data;
+        }
+        throw new Error('Fichier introuvable');
+      }
+
+      // ---------- File Upload ----------
+      async function handleFileUpload(fileList) {
+        if (!fileList || fileList.length === 0 || !state.user) return;
+        const targetFolder = (state.nav === 'all' && state.currentFolderId) ? state.currentFolderId : null;
+        let added = 0;
+
+        for (const file of Array.from(fileList)) {
+          const now = Date.now();
+          const id = uid();
+          const category = getCategory(file.name, file.type);
+
+          if (state.user.isCloud && state.sbClient) {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const storagePath = `${state.user.id}/${id}_${safeName}`;
+            try {
+              const { error: upErr } = await state.sbClient.storage.from(STORAGE_BUCKET).upload(storagePath, file, {
+                contentType: file.type || 'application/octet-stream'
+              });
+              if (upErr) throw upErr;
+              const { error: dbErr } = await state.sbClient.from('files_meta').insert({
+                id, user_id: state.user.id, name: file.name, mime_type: file.type || 'application/octet-stream',
+                size: file.size, category, folder_id: targetFolder, storage_path: storagePath,
+                favorite: false, trashed: false
+              });
+              if (dbErr) throw dbErr;
+              state.files.unshift({
+                id, name: file.name, mimeType: file.type || 'application/octet-stream',
+                size: file.size, category, folderId: targetFolder, storagePath,
+                favorite: false, trashed: false, createdAt: now, updatedAt: now, blob: file
+              });
+              added++;
+            } catch (err) {
+              toast(`Erreur envoi cloud pour ${file.name} : ${err.message || ''}`, 'error');
+            }
+          } else {
+            const record = {
+              id, ownerId: state.user.id, name: file.name,
+              mimeType: file.type || 'application/octet-stream',
+              size: file.size, category, folderId: targetFolder,
+              favorite: false, trashed: false, createdAt: now, updatedAt: now, blob: file
+            };
+            try {
+              await dbPut('files', record);
+              state.files.push(record);
+              added++;
+            } catch {
+              toast(`Espace local insuffisant pour ${file.name}`, 'error');
+            }
+          }
+        }
+
+        if (added > 0) {
+          if (state.nav === 'trash' || state.nav === 'favorites') {
+            state.nav = 'all';
+            state.currentFolderId = null;
+          }
+          toast(added === 1 ? 'Fichier enregistré.' : `${added} fichiers enregistrés.`, 'success');
+          render();
+        }
+      }
+
+      // ---------- Folder & File Mutations ----------
+      async function createFolder(name) {
+        const trimmed = name.trim();
+        if (!trimmed || !state.user) return;
+        const folder = {
+          id: uid(), ownerId: state.user.id, name: trimmed,
+          parentId: state.currentFolderId,
+          color: FOLDER_COLORS[state.folders.length % FOLDER_COLORS.length],
+          createdAt: Date.now()
+        };
+        if (state.user.isCloud && state.sbClient) {
+          const { error } = await state.sbClient.from('folders').insert({
+            id: folder.id, user_id: state.user.id, name: folder.name,
+            parent_id: folder.parentId, color: folder.color
+          });
+          if (error) { toast(error.message, 'error'); return; }
+        } else {
+          await dbPut('folders', folder);
+        }
+        state.folders.push(folder);
+        toast(`Dossier « ${trimmed} » créé.`, 'success');
+        render();
+      }
+
+      async function renameFolder(id, newName) {
+        const folder = state.folders.find(f => f.id === id);
+        if (!folder || !newName.trim()) return;
+        folder.name = newName.trim();
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('folders').update({ name: folder.name }).eq('id', id);
+        } else {
+          await dbPut('folders', folder);
+        }
+        toast('Dossier renommé.', 'success');
+        render();
+      }
+
+      async function deleteFolder(id) {
+        const folder = state.folders.find(f => f.id === id);
+        if (!folder) return;
+        const parentId = folder.parentId || null;
+
+        for (const f of state.files) {
+          if (f.folderId === id) {
+            f.folderId = parentId;
+            if (state.user.isCloud && state.sbClient) {
+              await state.sbClient.from('files_meta').update({ folder_id: parentId }).eq('id', f.id);
+            } else {
+              await dbPut('files', f);
+            }
+          }
+        }
+        for (const sub of state.folders) {
+          if (sub.parentId === id) {
+            sub.parentId = parentId;
+            if (state.user.isCloud && state.sbClient) {
+              await state.sbClient.from('folders').update({ parent_id: parentId }).eq('id', sub.id);
+            } else {
+              await dbPut('folders', sub);
+            }
+          }
+        }
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('folders').delete().eq('id', id);
+        } else {
+          await dbDelete('folders', id);
+        }
+        state.folders = state.folders.filter(f => f.id !== id);
+        if (state.currentFolderId === id) state.currentFolderId = parentId;
+        toast('Dossier supprimé.', 'info');
+        render();
+      }
+
+      async function toggleFavorite(id) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        file.favorite = !file.favorite;
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('files_meta').update({ favorite: file.favorite }).eq('id', id);
+        } else {
+          await dbPut('files', file);
+        }
+        if (state.previewFileId === id) updatePreviewFavButton(file.favorite);
+        render();
+      }
+
+      async function renameFile(id, newName) {
+        const file = state.files.find(f => f.id === id);
+        const trimmed = newName.trim();
+        if (!file || !trimmed) return;
+        file.name = trimmed;
+        file.category = getCategory(trimmed, file.mimeType);
+        file.updatedAt = Date.now();
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('files_meta').update({ name: file.name, category: file.category }).eq('id', id);
+        } else {
+          await dbPut('files', file);
+        }
+        toast('Fichier renommé.', 'success');
+        render();
+      }
+
+      async function moveFile(id, targetFolderId) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        file.folderId = targetFolderId || null;
+        file.updatedAt = Date.now();
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('files_meta').update({ folder_id: file.folderId }).eq('id', id);
+        } else {
+          await dbPut('files', file);
+        }
+        toast(`Déplacé vers « ${getFolderName(file.folderId)} ».`, 'success');
+        render();
+      }
+
+      async function trashFile(id) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        file.trashed = true;
+        file.updatedAt = Date.now();
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('files_meta').update({ trashed: true }).eq('id', id);
+        } else {
+          await dbPut('files', file);
+        }
+        toast('Fichier déplacé dans la corbeille.', 'info');
+        render();
+      }
+
+      async function restoreFile(id) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        file.trashed = false;
+        file.updatedAt = Date.now();
+        if (state.user.isCloud && state.sbClient) {
+          await state.sbClient.from('files_meta').update({ trashed: false }).eq('id', id);
+        } else {
+          await dbPut('files', file);
+        }
+        toast('Fichier restauré.', 'success');
+        render();
+      }
+
+      async function permanentlyDeleteFile(id) {
+        const file = state.files.find(f => f.id === id);
+        if (file && state.user.isCloud && state.sbClient) {
+          if (file.storagePath) await state.sbClient.storage.from(STORAGE_BUCKET).remove([file.storagePath]);
+          await state.sbClient.from('files_meta').delete().eq('id', id);
+        } else {
+          await dbDelete('files', id);
+        }
+        state.files = state.files.filter(f => f.id !== id);
+        toast('Fichier supprimé définitivement.', 'info');
+        render();
+      }
+
+      async function emptyTrash() {
+        const trashed = state.files.filter(f => f.trashed);
+        for (const f of trashed) {
+          if (state.user.isCloud && state.sbClient) {
+            if (f.storagePath) await state.sbClient.storage.from(STORAGE_BUCKET).remove([f.storagePath]);
+            await state.sbClient.from('files_meta').delete().eq('id', f.id);
+          } else {
+            await dbDelete('files', f.id);
+          }
+        }
+        state.files = state.files.filter(f => !f.trashed);
+        toast('Corbeille vidée.', 'success');
+        render();
+      }
+
+      async function downloadFile(id) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        try {
+          const blob = await ensureFileBlob(file);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
+        } catch (err) {
+          toast('Impossible de télécharger ce fichier.', 'error');
+        }
+      }
+
+      // ---------- Filtering & Sorting ----------
+      function getVisibleFolders() {
+        if (state.nav !== 'all' || state.search.trim() !== '' || state.categoryFilter !== 'all') return [];
+        return state.folders
+          .filter(f => (f.parentId || null) === (state.currentFolderId || null))
+          .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      }
+
+      function getVisibleFiles() {
+        const q = state.search.trim().toLowerCase();
+        let list = state.files.filter(f => {
+          if (state.nav === 'trash') return f.trashed;
+          if (f.trashed) return false;
+          if (state.nav === 'favorites') return f.favorite;
+          if (state.nav === 'recent') return true;
+          if (q || state.categoryFilter !== 'all') return true;
+          return (f.folderId || null) === (state.currentFolderId || null);
+        });
+
+        if (state.categoryFilter !== 'all') list = list.filter(f => f.category === state.categoryFilter);
+        if (q) {
+          list = list.filter(f =>
+            f.name.toLowerCase().includes(q) ||
+            getExtension(f.name).includes(q) ||
+            getFolderName(f.folderId).toLowerCase().includes(q)
+          );
+        }
+
+        list.sort((a, b) => {
+          switch (state.sort) {
+            case 'date_asc': return a.createdAt - b.createdAt;
+            case 'name_asc': return a.name.localeCompare(b.name, 'fr');
+            case 'name_desc': return b.name.localeCompare(a.name, 'fr');
+            case 'size_desc': return (b.size || 0) - (a.size || 0);
+            case 'type_asc': return a.category.localeCompare(b.category) || a.name.localeCompare(b.name, 'fr');
+            default: return b.createdAt - a.createdAt;
+          }
+        });
+
+        if (state.nav === 'recent' && !q) list = list.slice(0, 20);
+        return list;
+      }
+
+      // ---------- Preview Modal ----------
+      function updatePreviewFavButton(isFav) {
+        document.getElementById('previewFavBtn').innerHTML = `<i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>`;
+        refreshIcons();
+      }
+
+      async function openPreview(id) {
+        const file = state.files.find(f => f.id === id);
+        if (!file) return;
+        if (state.previewObjectUrl) { URL.revokeObjectURL(state.previewObjectUrl); state.previewObjectUrl = null; }
+        state.previewFileId = id;
+
+        const cat = CATEGORIES[file.category] || CATEGORIES.other;
+        document.getElementById('previewIconWrap').className = `w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${cat.bg} ${cat.color}`;
+        document.getElementById('previewIconWrap').innerHTML = `<i data-lucide="${cat.icon}" class="w-5 h-5"></i>`;
+        document.getElementById('previewTitle').textContent = file.name;
+        document.getElementById('previewMeta').textContent = `${formatBytes(file.size)} • ${cat.label} • ${formatDate(file.createdAt)} • ${getFolderName(file.folderId)}`;
+        updatePreviewFavButton(file.favorite);
+
+        const body = document.getElementById('previewBody');
+        body.innerHTML = '<div class="text-sm text-slate-400">Chargement de l’aperçu…</div>';
+        const modal = document.getElementById('previewModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        refreshIcons();
+
+        let blob;
+        try {
+          blob = await ensureFileBlob(file);
+        } catch {
+          body.innerHTML = '<div class="text-sm text-rose-500">Impossible de charger le fichier depuis le serveur.</div>';
+          return;
+        }
+
+        const ext = getExtension(file.name);
+        const url = URL.createObjectURL(blob);
+        state.previewObjectUrl = url;
+
+        if (file.category === 'image') {
+          body.innerHTML = `<img src="${url}" alt="${escapeHtml(file.name)}" class="max-w-full max-h-[68vh] rounded-xl shadow-md object-contain" />`;
+        } else if (file.category === 'pdf') {
+          body.innerHTML = `
+            <div class="w-full h-[68vh] flex flex-col gap-2">
+              <iframe src="${url}" title="${escapeHtml(file.name)}" class="w-full flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white"></iframe>
+              <p class="text-[11px] text-center text-slate-500 dark:text-slate-400">Sur Android, si le PDF ne s'affiche pas directement, utilisez « Télécharger ».</p>
+            </div>`;
+        } else if (file.mimeType.startsWith('video/') || ['mp4', 'webm', 'mov', 'ogg'].includes(ext)) {
+          body.innerHTML = `<video src="${url}" controls class="max-w-full max-h-[68vh] rounded-xl shadow-md bg-black"></video>`;
+        } else if (file.mimeType.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'flac'].includes(ext)) {
+          body.innerHTML = `
+            <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-sm">
+              <div class="w-16 h-16 mx-auto rounded-2xl ${cat.bg} ${cat.color} flex items-center justify-center"><i data-lucide="music" class="w-8 h-8"></i></div>
+              <div class="font-medium text-sm truncate">${escapeHtml(file.name)}</div>
+              <audio src="${url}" controls class="w-full"></audio>
+            </div>`;
+          refreshIcons();
+        } else if (['csv', 'tsv'].includes(ext)) {
+          const text = await blob.text();
+          const sep = text.includes(';') ? ';' : (ext === 'tsv' ? '\t' : ',');
+          const rows = text.split(/\r?\n/).filter(r => r.trim() !== '').slice(0, 100);
+          const tableRows = rows.map((row, idx) => {
+            const cells = row.split(sep).map(c => c.replace(/^"|"$/g, ''));
+            const tag = idx === 0 ? 'th' : 'td';
+            const cls = idx === 0
+              ? 'px-3 py-2 text-left text-xs font-semibold bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap'
+              : 'px-3 py-2 text-xs border-b border-slate-100 dark:border-slate-800 whitespace-nowrap';
+            return `<tr>${cells.map(c => `<${tag} class="${cls}">${escapeHtml(c)}</${tag}>`).join('')}</tr>`;
+          }).join('');
+          body.innerHTML = `<div class="w-full self-start overflow-auto max-h-[65vh] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"><table class="min-w-full border-collapse">${tableRows}</table></div>`;
+        } else if (['txt', 'md', 'json', 'xml', 'html', 'css', 'js', 'py', 'log'].includes(ext) || file.mimeType.startsWith('text/')) {
+          const text = (await blob.text()).slice(0, 60000);
+          body.innerHTML = `<pre class="w-full self-start max-h-[65vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-xs leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-mono">${escapeHtml(text)}</pre>`;
+        } else {
+          const extUpper = ext.toUpperCase() || 'FICHIER';
+          body.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+              <div class="w-16 h-16 mx-auto rounded-2xl ${cat.bg} ${cat.color} flex items-center justify-center"><i data-lucide="${cat.icon}" class="w-8 h-8"></i></div>
+              <div>
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${cat.bg} ${cat.color} mb-2">${escapeHtml(extUpper)}</span>
+                <h4 class="font-semibold text-sm text-slate-900 dark:text-white break-words">${escapeHtml(file.name)}</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${formatBytes(file.size)}</p>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Téléchargez ce fichier pour l'ouvrir dans Excel, PowerPoint, Word ou votre application habituelle.</p>
+              <button onclick="window.__downloadPreview()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium inline-flex items-center gap-2 transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Télécharger le fichier
+              </button>
+            </div>`;
+          refreshIcons();
+        }
+      }
+      window.__downloadPreview = () => { if (state.previewFileId) downloadFile(state.previewFileId); };
+
+      function closePreview() {
+        const modal = document.getElementById('previewModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.getElementById('previewBody').innerHTML = '';
+        if (state.previewObjectUrl) { URL.revokeObjectURL(state.previewObjectUrl); state.previewObjectUrl = null; }
+        state.previewFileId = null;
+      }
+
+      // ---------- Modals ----------
+      function openActionModal({ title, contentHtml, confirmLabel, confirmDanger, action, targetId }) {
+        state.modalAction = action;
+        state.modalTargetId = targetId || null;
+        document.getElementById('actionModalTitle').textContent = title;
+        document.getElementById('actionModalContent').innerHTML = contentHtml;
+        const btn = document.getElementById('confirmActionModalBtn');
+        btn.textContent = confirmLabel || 'Valider';
+        btn.className = confirmDanger
+          ? 'px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white transition'
+          : 'px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition';
+        const modal = document.getElementById('actionModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const firstInput = modal.querySelector('input, select');
+        if (firstInput) setTimeout(() => firstInput.focus(), 50);
+        refreshIcons();
+      }
+      function closeActionModal() {
+        const modal = document.getElementById('actionModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        state.modalAction = null;
+        state.modalTargetId = null;
+      }
+
+      function openSupabaseModal() {
+        const { url, key } = getSupabaseConfig();
+        document.getElementById('sbUrlInput').value = url;
+        document.getElementById('sbKeyInput').value = key;
+        document.getElementById('sqlSchemaBlock').textContent = SQL_SCHEMA;
+        const modal = document.getElementById('supabaseModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        refreshIcons();
+      }
+      function closeSupabaseModal() {
+        const modal = document.getElementById('supabaseModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function openSettings() {
+        const modal = document.getElementById('settingsModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        refreshIcons();
+      }
+      function closeSettings() {
+        const modal = document.getElementById('settingsModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // ---------- Rendering ----------
+      function renderSidebarStats() {
+        const activeFiles = state.files.filter(f => !f.trashed);
+        const trashedFiles = state.files.filter(f => f.trashed);
+        document.getElementById('count-all').textContent = activeFiles.length;
+        document.getElementById('count-recent').textContent = Math.min(activeFiles.length, 20);
+        document.getElementById('count-favorites').textContent = activeFiles.filter(f => f.favorite).length;
+        document.getElementById('count-trash').textContent = trashedFiles.length;
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isActive = btn.dataset.nav === state.nav;
+          btn.className = `nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition ${
+            isActive
+              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`;
+        });
+
+        const totalBytes = state.files.reduce((sum, f) => sum + (f.size || 0), 0);
+        const pct = Math.min(100, (totalBytes / QUOTA_BYTES) * 100);
+        document.getElementById('storageBar').style.width = `${Math.max(pct, totalBytes > 0 ? 1.5 : 0)}%`;
+        document.getElementById('storagePercent').textContent = `${pct < 1 && totalBytes > 0 ? '<1' : Math.round(pct)} %`;
+        document.getElementById('storageText').textContent = `${formatBytes(totalBytes)} sur ${formatBytes(QUOTA_BYTES)}`;
+
+        const catCounts = {};
+        for (const f of activeFiles) catCounts[f.category] = (catCounts[f.category] || 0) + 1;
+        document.getElementById('categoryBreakdown').innerHTML = Object.entries(CATEGORIES)
+          .filter(([k]) => k !== 'all' && catCounts[k] > 0)
+          .map(([k, info]) => {
+            const active = state.categoryFilter === k && state.nav === 'all';
+            return `<button data-cat-nav="${k}" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+              active ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+            }"><span class="flex items-center gap-2"><i data-lucide="${info.icon}" class="w-3.5 h-3.5 ${info.color}"></i> ${info.label}</span><span>${catCounts[k]}</span></button>`;
+          }).join('') || '<div class="px-3 py-1.5 text-xs text-slate-400 italic">Aucun fichier classé</div>';
+      }
+
+      function renderBreadcrumbs() {
+        const navEl = document.getElementById('breadcrumbs');
+        const subEl = document.getElementById('viewSubtitle');
+        document.getElementById('emptyTrashBtn').classList.toggle('hidden', state.nav !== 'trash' || state.files.filter(f => f.trashed).length === 0);
+
+        if (state.nav === 'recent') { navEl.innerHTML = '<span>Récents</span>'; subEl.textContent = 'Vos 20 derniers fichiers ajoutés'; return; }
+        if (state.nav === 'favorites') { navEl.innerHTML = '<span>Favoris</span>'; subEl.textContent = 'Fichiers marqués d’une étoile'; return; }
+        if (state.nav === 'trash') { navEl.innerHTML = '<span>Corbeille</span>'; subEl.textContent = 'Restaurez ou supprimez définitivement vos fichiers'; return; }
+
+        const trail = [];
+        let curr = state.currentFolderId, guard = 0;
+        while (curr && guard++ < 15) {
+          const fld = state.folders.find(x => x.id === curr);
+          if (!fld) break;
+          trail.unshift(fld);
+          curr = fld.parentId;
+        }
+        let html = `<button data-crumb="" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Mon Cloud</button>`;
+        for (const fld of trail) {
+          html += `<i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i><button data-crumb="${fld.id}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">${escapeHtml(fld.name)}</button>`;
+        }
+        navEl.innerHTML = html;
+        subEl.textContent = state.search.trim()
+          ? `Résultats pour « ${state.search.trim()} »`
+          : (state.categoryFilter !== 'all' ? `Filtre : ${CATEGORIES[state.categoryFilter].label}` : 'Tous vos documents au même endroit');
+      }
+
+      function renderFilterChips() {
+        document.getElementById('filterChips').innerHTML = Object.entries(CATEGORIES).map(([key, info]) => {
+          const active = state.categoryFilter === key;
+          return `<button data-filter="${key}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition ${
+            active
+              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+          }"><i data-lucide="${info.icon}" class="w-3.5 h-3.5 ${active ? '' : info.color}"></i>${info.label}</button>`;
+        }).join('');
+      }
+
+      function renderFolders(folders) {
+        const section = document.getElementById('foldersSection');
+        if (folders.length === 0) { section.classList.add('hidden'); return; }
+        section.classList.remove('hidden');
+        document.getElementById('foldersContainer').innerHTML = folders.map(f => {
+          const itemCount = state.files.filter(file => !file.trashed && file.folderId === f.id).length;
+          return `
+            <div class="group file-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-3.5 flex items-center justify-between gap-2 cursor-pointer" data-open-folder="${f.id}">
+              <div class="flex items-center gap-3 min-w-0">
+                <i data-lucide="folder" class="w-6 h-6 shrink-0 fill-current ${f.color || 'text-indigo-500'}"></i>
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-slate-900 dark:text-white truncate">${escapeHtml(f.name)}</div>
+                  <div class="text-[11px] text-slate-400">${itemCount} ${itemCount > 1 ? 'fichiers' : 'fichier'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-0.5 sm:hidden sm:group-hover:flex transition shrink-0">
+                <button data-rename-folder="${f.id}" title="Renommer" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button data-delete-folder="${f.id}" title="Supprimer" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderFiles(files) {
+        const container = document.getElementById('filesContainer');
+        document.getElementById('filesResultCount').textContent = files.length > 0 ? `${files.length} ${files.length > 1 ? 'éléments' : 'élément'}` : '';
+
+        if (files.length === 0) {
+          const msg = state.nav === 'trash' ? 'La corbeille est vide.'
+            : (state.nav === 'favorites' ? 'Aucun fichier favori.' : 'Aucun fichier ici. Importez vos documents ci-dessus.');
+          container.className = '';
+          container.innerHTML = `<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-14 px-6 text-center"><div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3"><i data-lucide="folder-open" class="w-6 h-6"></i></div><p class="text-sm font-medium text-slate-700 dark:text-slate-200">${msg}</p></div>`;
+          return;
+        }
+
+        if (state.viewMode === 'grid') {
+          container.className = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5';
+          container.innerHTML = files.map(f => {
+            const cat = CATEGORIES[f.category] || CATEGORIES.other;
+            const ext = (getExtension(f.name) || 'FILE').toUpperCase();
+            return `
+              <div class="file-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+                <div class="flex items-start justify-between gap-2">
+                  <button data-preview="${f.id}" class="w-11 h-11 rounded-xl ${cat.bg} ${cat.color} flex items-center justify-center shrink-0"><i data-lucide="${cat.icon}" class="w-5 h-5"></i></button>
+                  <div class="flex items-center gap-0.5">
+                    ${state.nav !== 'trash' ? `<button data-fav="${f.id}" title="Favori" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="star" class="w-3.5 h-3.5 ${f.favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-400'}"></i></button>` : ''}
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${cat.bg} ${cat.color}">${escapeHtml(ext.slice(0, 5))}</span>
+                  </div>
+                </div>
+                <button data-preview="${f.id}" class="text-left min-w-0">
+                  <div class="text-sm font-medium text-slate-900 dark:text-white line-clamp-2 break-words leading-snug">${escapeHtml(f.name)}</div>
+                  <div class="text-[11px] text-slate-400 mt-1">${formatBytes(f.size)} • ${formatDate(f.createdAt).split(',')[0]}</div>
+                </button>
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
+                  ${state.nav === 'trash' ? `
+                    <button data-restore="${f.id}" class="flex-1 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-xs font-medium">Restaurer</button>
+                    <button data-delete-perm="${f.id}" title="Supprimer définitivement" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50"><i data-lucide="x-circle" class="w-4 h-4"></i></button>
+                  ` : `
+                    <button data-download="${f.id}" title="Télécharger" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="download" class="w-3.5 h-3.5"></i></button>
+                    <button data-rename="${f.id}" title="Renommer" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button data-move="${f.id}" title="Déplacer" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i></button>
+                    <button data-trash="${f.id}" title="Corbeille" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  `}
+                </div>
+              </div>`;
+          }).join('');
+        } else {
+          container.className = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden overflow-x-auto';
+          const rows = files.map(f => {
+            const cat = CATEGORIES[f.category] || CATEGORIES.other;
+            return `
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                <td class="px-4 py-2.5"><button data-preview="${f.id}" class="flex items-center gap-3 text-left"><div class="w-8 h-8 rounded-lg ${cat.bg} ${cat.color} flex items-center justify-center shrink-0"><i data-lucide="${cat.icon}" class="w-4 h-4"></i></div><span class="text-sm font-medium truncate max-w-[220px] sm:max-w-sm">${escapeHtml(f.name)}</span></button></td>
+                <td class="px-3 py-2.5 text-xs text-slate-500 hidden md:table-cell">${escapeHtml(getFolderName(f.folderId))}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-500 whitespace-nowrap">${formatBytes(f.size)}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-500 whitespace-nowrap hidden sm:table-cell">${formatDate(f.createdAt)}</td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    ${state.nav === 'trash'
+                      ? `<button data-restore="${f.id}" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-medium">Restaurer</button><button data-delete-perm="${f.id}" class="p-1.5 text-rose-500"><i data-lucide="x-circle" class="w-4 h-4"></i></button>`
+                      : `<button data-fav="${f.id}" class="p-1.5"><i data-lucide="star" class="w-3.5 h-3.5 ${f.favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-400'}"></i></button><button data-download="${f.id}" class="p-1.5 text-slate-500 hover:text-indigo-600"><i data-lucide="download" class="w-3.5 h-3.5"></i></button><button data-rename="${f.id}" class="p-1.5 text-slate-500 hover:text-indigo-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button data-move="${f.id}" class="p-1.5 text-slate-500 hover:text-indigo-600"><i data-lucide="folder-input" class="w-3.5 h-3.5"></i></button><button data-trash="${f.id}" class="p-1.5 text-slate-500 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}
+                  </div>
+                </td>
+              </tr>`;
+          }).join('');
+          container.innerHTML = `<table class="w-full text-left border-collapse"><thead class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500"><tr><th class="px-4 py-2.5">Nom</th><th class="px-3 py-2.5 hidden md:table-cell">Dossier</th><th class="px-3 py-2.5">Taille</th><th class="px-3 py-2.5 hidden sm:table-cell">Ajouté le</th><th class="px-4 py-2.5 text-right">Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+      }
+
+      function renderViewToggle() {
+        const activeCls = 'bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400';
+        const idleCls = 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200';
+        document.getElementById('viewGridBtn').className = `p-1.5 rounded-md transition ${state.viewMode === 'grid' ? activeCls : idleCls}`;
+        document.getElementById('viewListBtn').className = `p-1.5 rounded-md transition ${state.viewMode === 'list' ? activeCls : idleCls}`;
+      }
+
+      function render() {
+        renderSidebarStats();
+        renderBreadcrumbs();
+        renderFilterChips();
+        renderViewToggle();
+        renderFolders(getVisibleFolders());
+        renderFiles(getVisibleFiles());
+        document.getElementById('uploadBanner').classList.toggle('hidden', state.nav === 'trash');
+        refreshIcons();
+      }
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+        setPref('theme', theme);
+        refreshIcons();
+      }
+
+      function toggleSidebar(open) {
+        const sb = document.getElementById('sidebar');
+        const bd = document.getElementById('sidebarBackdrop');
+        sb.classList.toggle('-translate-x-full', !open);
+        bd.classList.toggle('hidden', !open);
+      }
+
+      // ---------- Events ----------
+      function bindEvents() {
+        // Auth UI events
+        document.getElementById('authBackendLocalBtn').addEventListener('click', () => { state.backend = 'local'; showAuthError(''); updateAuthUI(); });
+        document.getElementById('authBackendCloudBtn').addEventListener('click', () => { state.backend = 'supabase'; showAuthError(''); updateAuthUI(); });
+        document.getElementById('authTabLogin').addEventListener('click', () => { state.authTab = 'login'; showAuthError(''); updateAuthUI(); });
+        document.getElementById('authTabRegister').addEventListener('click', () => { state.authTab = 'register'; showAuthError(''); updateAuthUI(); });
+        document.getElementById('authForm').addEventListener('submit', handleAuthSubmit);
+        document.getElementById('demoLoginBtn').addEventListener('click', handleDemoLogin);
+        document.getElementById('openSupabaseModalFromAuth').addEventListener('click', openSupabaseModal);
+        document.getElementById('togglePassVisBtn').addEventListener('click', () => {
+          const inp = document.getElementById('authPassInput');
+          const icon = document.getElementById('togglePassIcon');
+          const isPwd = inp.type === 'password';
+          inp.type = isPwd ? 'text' : 'password';
+          icon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
+          refreshIcons();
+        });
+
+        // Logout & Cloud config
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        document.getElementById('settingsLogoutBtn').addEventListener('click', logout);
+        document.getElementById('headerCloudBtn').addEventListener('click', openSupabaseModal);
+        document.getElementById('storageModeBadge').addEventListener('click', openSupabaseModal);
+        document.getElementById('openSupabaseFromSettingsBtn').addEventListener('click', () => { closeSettings(); openSupabaseModal(); });
+        document.getElementById('closeSupabaseModalBtn').addEventListener('click', closeSupabaseModal);
+        document.getElementById('supabaseConfigForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const url = document.getElementById('sbUrlInput').value.trim();
+          const key = document.getElementById('sbKeyInput').value.trim();
+          if (!url || !key) { toast('Renseignez l’URL et la clé publique.', 'error'); return; }
+          setPref('sb_url', url);
+          setPref('sb_key', key);
+          initSupabaseClient();
+          state.backend = 'supabase';
+          updateAuthUI();
+          closeSupabaseModal();
+          toast('Configuration Supabase enregistrée !', 'success');
+        });
+        document.getElementById('clearSupabaseBtn').addEventListener('click', () => {
+          setPref('sb_url', null);
+          setPref('sb_key', null);
+          state.sbClient = null;
+          state.backend = 'local';
+          updateAuthUI();
+          toast('Supabase désactivé (mode local actif).', 'info');
+        });
+        document.getElementById('copySqlBtn').addEventListener('click', async () => {
+          await copyTextSafe(SQL_SCHEMA);
+          toast('Script SQL copié dans le presse-papiers !', 'success');
+        });
+
+        // Upload & Folders
+        const fileInput = document.getElementById('fileInput');
+        document.getElementById('sidebarUploadBtn').addEventListener('click', () => fileInput.click());
+        document.getElementById('uploadBanner').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => { handleFileUpload(e.target.files); e.target.value = ''; });
+        document.getElementById('sidebarNewFolderBtn').addEventListener('click', () => {
+          openActionModal({
+            title: 'Nouveau dossier',
+            contentHtml: `<label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Nom du dossier</label><input id="modalTextInput" type="text" required placeholder="Ex : Factures 2026..." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />`,
+            confirmLabel: 'Créer', action: 'newFolder'
+          });
+        });
+
+        document.getElementById('brandBtn').addEventListener('click', () => {
+          state.nav = 'all'; state.currentFolderId = null; state.categoryFilter = 'all'; state.search = '';
+          document.getElementById('searchInput').value = '';
+          render();
+        });
+        document.getElementById('openSidebarBtn').addEventListener('click', () => toggleSidebar(true));
+        document.getElementById('closeSidebarBtn').addEventListener('click', () => toggleSidebar(false));
+        document.getElementById('sidebarBackdrop').addEventListener('click', () => toggleSidebar(false));
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.nav = btn.dataset.nav;
+            if (state.nav !== 'all') state.currentFolderId = null;
+            toggleSidebar(false);
+            render();
+          });
+        });
+
+        document.getElementById('categoryBreakdown').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-cat-nav]');
+          if (!btn) return;
+          state.nav = 'all';
+          state.categoryFilter = state.categoryFilter === btn.dataset.catNav ? 'all' : btn.dataset.catNav;
+          toggleSidebar(false);
+          render();
+        });
+
+        document.getElementById('filterChips').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-filter]');
+          if (!btn) return;
+          state.categoryFilter = btn.dataset.filter;
+          render();
+        });
+
+        document.getElementById('breadcrumbs').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-crumb]');
+          if (!btn) return;
+          state.currentFolderId = btn.dataset.crumb || null;
+          state.categoryFilter = 'all';
+          render();
+        });
+
+        document.getElementById('foldersContainer').addEventListener('click', (e) => {
+          const renBtn = e.target.closest('[data-rename-folder]');
+          if (renBtn) {
+            e.stopPropagation();
+            const f = state.folders.find(x => x.id === renBtn.dataset.renameFolder);
+            if (!f) return;
+            openActionModal({
+              title: 'Renommer le dossier',
+              contentHtml: `<input id="modalTextInput" type="text" required value="${escapeHtml(f.name)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />`,
+              confirmLabel: 'Enregistrer', action: 'renameFolder', targetId: f.id
+            });
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-folder]');
+          if (delBtn) {
+            e.stopPropagation();
+            const f = state.folders.find(x => x.id === delBtn.dataset.deleteFolder);
+            if (!f) return;
+            openActionModal({
+              title: 'Supprimer le dossier',
+              contentHtml: `<p class="text-sm text-slate-600 dark:text-slate-300">Supprimer <strong>${escapeHtml(f.name)}</strong> ? Les fichiers seront déplacés au niveau supérieur.</p>`,
+              confirmLabel: 'Supprimer', confirmDanger: true, action: 'deleteFolder', targetId: f.id
+            });
+            return;
+          }
+          const card = e.target.closest('[data-open-folder]');
+          if (card) { state.currentFolderId = card.dataset.openFolder; render(); }
+        });
+
+        document.getElementById('filesContainer').addEventListener('click', (e) => {
+          const prev = e.target.closest('[data-preview]'); if (prev) { openPreview(prev.dataset.preview); return; }
+          const fav = e.target.closest('[data-fav]'); if (fav) { toggleFavorite(fav.dataset.fav); return; }
+          const dl = e.target.closest('[data-download]'); if (dl) { downloadFile(dl.dataset.download); return; }
+          const ren = e.target.closest('[data-rename]');
+          if (ren) {
+            const f = state.files.find(x => x.id === ren.dataset.rename);
+            if (!f) return;
+            openActionModal({
+              title: 'Renommer le fichier',
+              contentHtml: `<input id="modalTextInput" type="text" required value="${escapeHtml(f.name)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />`,
+              confirmLabel: 'Enregistrer', action: 'renameFile', targetId: f.id
+            });
+            return;
+          }
+          const mov = e.target.closest('[data-move]');
+          if (mov) {
+            const f = state.files.find(x => x.id === mov.dataset.move);
+            if (!f) return;
+            const opts = [`<option value="" ${!f.folderId ? 'selected' : ''}>Mon Cloud (racine)</option>`]
+              .concat(state.folders.map(fld => `<option value="${fld.id}" ${f.folderId === fld.id ? 'selected' : ''}>${escapeHtml(fld.name)}</option>`)).join('');
+            openActionModal({
+              title: 'Déplacer le fichier',
+              contentHtml: `<select id="modalSelectInput" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500">${opts}</select>`,
+              confirmLabel: 'Déplacer', action: 'moveFile', targetId: f.id
+            });
+            return;
+          }
+          const tr = e.target.closest('[data-trash]'); if (tr) { trashFile(tr.dataset.trash); return; }
+          const res = e.target.closest('[data-restore]'); if (res) { restoreFile(res.dataset.restore); return; }
+          const dp = e.target.closest('[data-delete-perm]'); if (dp) { permanentlyDeleteFile(dp.dataset.deletePerm); return; }
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (e) => { state.search = e.target.value; render(); });
+        document.getElementById('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
+        document.getElementById('viewGridBtn').addEventListener('click', () => { state.viewMode = 'grid'; setPref('viewMode', 'grid'); render(); });
+        document.getElementById('viewListBtn').addEventListener('click', () => { state.viewMode = 'list'; setPref('viewMode', 'list'); render(); });
+        document.getElementById('emptyTrashBtn').addEventListener('click', () => {
+          openActionModal({
+            title: 'Vider la corbeille',
+            contentHtml: '<p class="text-sm text-slate-600 dark:text-slate-300">Supprimer définitivement tous les fichiers de la corbeille ?</p>',
+            confirmLabel: 'Vider', confirmDanger: true, action: 'emptyTrash'
+          });
+        });
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'));
+        document.getElementById('settingsBtn').addEventListener('click', openSettings);
+        document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+        document.getElementById('closePreviewBtn').addEventListener('click', closePreview);
+        document.getElementById('previewModal').addEventListener('click', (e) => { if (e.target.id === 'previewModal') closePreview(); });
+        document.getElementById('previewDownloadBtn').addEventListener('click', () => { if (state.previewFileId) downloadFile(state.previewFileId); });
+        document.getElementById('previewFavBtn').addEventListener('click', () => { if (state.previewFileId) toggleFavorite(state.previewFileId); });
+
+        document.getElementById('closeActionModalBtn').addEventListener('click', closeActionModal);
+        document.getElementById('cancelActionModalBtn').addEventListener('click', closeActionModal);
+        document.getElementById('actionModalForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const act = state.modalAction, id = state.modalTargetId;
+          const textInput = document.getElementById('modalTextInput');
+          const selectInput = document.getElementById('modalSelectInput');
+          closeActionModal();
+          if (act === 'newFolder' && textInput) await createFolder(textInput.value);
+          else if (act === 'renameFolder' && textInput) await renameFolder(id, textInput.value);
+          else if (act === 'deleteFolder') await deleteFolder(id);
+          else if (act === 'renameFile' && textInput) await renameFile(id, textInput.value);
+          else if (act === 'moveFile' && selectInput) await moveFile(id, selectInput.value);
+          else if (act === 'emptyTrash') await emptyTrash();
+          else if (act === 'resetLocal') {
+            for (const f of state.folders) await dbDelete('folders', f.id);
+            for (const fi of state.files) await dbDelete('files', fi.id);
+            state.folders = []; state.files = [];
+            await seedUserLocalWorkspace(state.user.id);
+            await loadWorkspaceData();
+            closeSettings();
+            toast('Espace local réinitialisé.', 'success');
+            render();
+          }
+        });
+
+        document.getElementById('exportMetaBtn').addEventListener('click', () => {
+          const payload = { exportedAt: new Date().toISOString(), user: state.user?.username, folders: state.folders, files: state.files.map(({ blob, ...meta }) => meta) };
+          const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+          const a = document.createElement('a'); a.href = url; a.download = `inventaire_nuageprive_${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 400);
+          toast('Inventaire exporté en JSON.', 'success');
+        });
+        document.getElementById('resetDemoBtn').addEventListener('click', () => {
+          if (state.user && state.user.isCloud) { toast('La réinitialisation rapide est réservée au mode local.', 'info'); return; }
+          openActionModal({
+            title: 'Réinitialiser vos fichiers locaux',
+            contentHtml: '<p class="text-sm text-slate-600 dark:text-slate-300">Effacer vos fichiers locaux et restaurer les exemples de départ ?</p>',
+            confirmLabel: 'Réinitialiser', confirmDanger: true, action: 'resetLocal'
+          });
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { closePreview(); closeActionModal(); closeSettings(); closeSupabaseModal(); }
+        });
+
+        // Global Drag & Drop
+        let dragCounter = 0;
+        const overlay = document.getElementById('dragOverlay');
+        window.addEventListener('dragenter', (e) => {
+          if (!state.user || !e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+          e.preventDefault(); dragCounter++; overlay.classList.remove('hidden'); overlay.classList.add('flex');
+        });
+        window.addEventListener('dragover', (e) => { if (state.user && e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
+        window.addEventListener('dragleave', (e) => {
+          if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+          dragCounter = Math.max(0, dragCounter - 1);
+          if (dragCounter === 0) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+        });
+        window.addEventListener('drop', (e) => {
+          if (!state.user || !e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+          e.preventDefault(); dragCounter = 0; overlay.classList.add('hidden'); overlay.classList.remove('flex');
+          handleFileUpload(e.dataTransfer.files);
+        });
+      }
+
+      // ---------- Init ----------
+      async function init() {
+        injectPwaManifest();
+        applyTheme(getPref('theme', 'light'));
+        state.viewMode = getPref('viewMode', 'grid') === 'list' ? 'list' : 'grid';
+
+        try {
+          state.db = await openDB();
+        } catch (err) {
+          console.warn('Stockage mémoire temporaire:', err);
+          state.usingMemoryFallback = true;
+        }
+
+        if (initSupabaseClient()) {
+          state.backend = 'supabase';
+          try {
+            const { data } = await state.sbClient.auth.getSession();
+            if (data && data.session && data.session.user) {
+              bindEvents();
+              updateAuthUI();
+              await enterApp({ id: data.session.user.id, username: data.session.user.email, isCloud: true });
+              return;
+            }
+          } catch {}
+        }
+
+        bindEvents();
+        updateAuthUI();
+        refreshIcons();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
